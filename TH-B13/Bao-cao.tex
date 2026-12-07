@@ -1,0 +1,59 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec,verbatim}
+\setmainfont{Times New Roman}
+\setmonofont{Menlo}[Scale=0.82]
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\begin{document}
+\begin{center}
+{\large\bfseries Bài thực hành NuSMV -- Buổi 13}
+\end{center}
+
+\section*{Bài 1. Đèn giao thông}
+Em dùng biến \texttt{light} để lưu màu đèn. Đèn bắt đầu ở màu đỏ. Hai dòng \texttt{LTLSPEC} lần lượt kiểm tra xem ngay sau đèn xanh có phải là đèn vàng hay không và đèn xanh có xuất hiện vô hạn lần hay không.
+
+\verbatiminput{Bai1_traffic.smv}
+
+\textbf{Chu kỳ ban đầu.} Em dự đoán cả hai thuộc tính đều đúng. Theo quy tắc chuyển, sau xanh luôn là vàng. Từ vàng, đèn chuyển sang đỏ rồi lại xanh, nên cứ ba bước lại gặp đèn xanh. Khi chạy bằng NuSMV 2.7.1, cả hai thuộc tính đều cho kết quả \texttt{true}.
+
+\textbf{Khi đổi từ xanh sang đỏ.} Em sửa dòng thứ hai trong khối \texttt{case} thành \verb|light = green : red;|. Với thay đổi này, em dự đoán thuộc tính thứ nhất sai và thuộc tính thứ hai vẫn đúng. Kết quả chạy lần lượt là \texttt{false} và \texttt{true}.
+
+Phản ví dụ bắt đầu bằng $\mathrm{red}\to\mathrm{green}\to\mathrm{red}$. Ở bước thứ ba, đèn đã về đỏ dù bước trước là xanh. Từ đây đèn cứ luân phiên đỏ, xanh nên vẫn có vô hạn lần đèn xanh. Vì vậy chỉ thuộc tính kiểm tra màu ngay sau xanh phát hiện lỗi.
+
+\newpage
+\section*{Bài 2. Máy in dùng chung}
+Em cho máy bắt đầu ở \texttt{idle}. Khi có lệnh, máy chuyển sang \texttt{wait}. Ở bước kế tiếp, lệnh có thể được cấp máy (\texttt{grant}) hoặc hết thời gian chờ (\texttt{timeout}).
+
+\verbatiminput{Bai2_printer.smv}
+
+\textbf{Yêu cầu A.} Em dự đoán yêu cầu “mỗi lần vào \texttt{wait} thì cuối cùng phải tới \texttt{grant}” là sai. NuSMV trả về \texttt{false} và cho phản ví dụ sau.
+\[
+\mathrm{idle}\to\mathrm{wait}\to\mathrm{timeout}\to\mathrm{idle}\to\mathrm{idle}\to\cdots
+\]
+Máy đã vào \texttt{wait} ở bước thứ hai. Sau khi lệnh hết hạn, máy trở về \texttt{idle}. Đoạn lặp vô hạn là $\mathrm{idle}\to\mathrm{idle}$ ở cuối. Trên đường chạy này, kể từ lần chờ đó, máy không bao giờ tới \texttt{grant}.
+
+Nếu máy ở \texttt{idle} ngay từ đầu và cứ ở đó mãi thì đường chạy này vẫn thỏa A. Lý do là A chỉ yêu cầu cấp máy khi đã có một lần vào \texttt{wait}. Ở đây chưa có lệnh nào phải chờ.
+
+\textbf{Yêu cầu B.} Em dự đoán yêu cầu “mỗi lần vào \texttt{wait} thì cuối cùng tới \texttt{grant} hoặc \texttt{timeout}” là đúng. NuSMV trả về \texttt{true}. Từ \texttt{wait} chỉ có hai lựa chọn, và lựa chọn nào cũng thỏa yêu cầu ngay ở bước kế tiếp.
+
+\newpage
+\section*{Bài 3. Hai tiến trình dùng chung thiết bị}
+\textbf{Khi hai tiến trình tự chọn.} Em dùng hai biến \texttt{use\_a} và \texttt{use\_b} để ghi nhận tiến trình nào đang dùng thiết bị. Ban đầu cả hai biến đều bằng \texttt{FALSE}.
+
+\verbatiminput{Bai3_processes_bug.smv}
+
+Em dự đoán bất biến sai. NuSMV trả về \texttt{false} và cho phản ví dụ chỉ gồm hai trạng thái. Theo thứ tự A, B, cặp giá trị chuyển từ $(\mathrm{FALSE},\mathrm{FALSE})$ sang $(\mathrm{TRUE},\mathrm{TRUE})$. Cả hai quy tắc \texttt{next} cùng đọc trạng thái ban đầu, lúc thiết bị còn rảnh. Vì hai biến được cập nhật đồng thời, A và B có thể cùng chọn bắt đầu dùng ở bước kế tiếp.
+
+\textbf{Khi có biến lượt.} Em cho \texttt{turn} ban đầu bằng \texttt{a}. Khi thiết bị rảnh, tiến trình có lượt sẽ bắt đầu dùng ở bước kế tiếp. Khi A dùng xong, cả hai biến sử dụng trở về \texttt{FALSE} và lượt chuyển sang B. Khi B dùng xong, lượt lại về A.
+
+Em dự đoán bất biến và hai thuộc tính LTL đều đúng. Kết quả NuSMV thu được như sau.
+
+\begin{tabular}{@{}ll}
+\verb|INVARSPEC !(use_a & use_b)| & \texttt{true} \\
+\verb|LTLSPEC G (F use_a)| & \texttt{true} \\
+\verb|LTLSPEC G (F use_b)| & \texttt{true}
+\end{tabular}
+
+Thiết bị lần lượt ở các trạng thái rảnh, A dùng, rảnh, B dùng rồi quay về rảnh với lượt của A. Trong cả chu kỳ, mỗi lần chỉ có tối đa một tiến trình dùng thiết bị. Chu kỳ cứ lặp lại nên cả A và B đều được dùng vô hạn lần.
+\end{document}
